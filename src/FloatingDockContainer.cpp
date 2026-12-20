@@ -732,6 +732,29 @@ CFloatingDockContainer::CFloatingDockContainer(CDockManager *DockManager) :
 CFloatingDockContainer::CFloatingDockContainer(CDockAreaWidget *DockArea) :
 	CFloatingDockContainer(DockArea->dockManager())
 {
+
+#if defined(Q_OS_LINUX)
+	// A dock area may already have a native window even when
+	// UseNativeWindows is disabled, for example if Qt implicitly
+	// created one or the configuration flag was changed at runtime.
+	// Configuration flag should not be changed during runtime, and we
+	// should probably guard against such calls. Nevertheless...
+	//
+	// Reparenting a native dock area into a non-native container
+	// under X11/XWayland can cause the dock area to overlap and/or hide
+	// the floating window's title bar.
+	//
+	// Ensure the destination container has its own native window
+	// before reparenting the dock area to preserve the native
+	// window hierarchy.
+	if (QGuiApplication::platformName() == "xcb" &&
+			DockArea->internalWinId() &&
+			!d->DockContainer->internalWinId())
+	{
+		d->DockContainer->winId(); // Makes a native window on the destination container
+	}
+#endif
+
 	d->DockContainer->addDockArea(DockArea);
 
     auto TopLevelDockWidget = topLevelDockWidget();
